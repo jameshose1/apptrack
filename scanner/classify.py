@@ -6,7 +6,8 @@ so the output is always valid JSON, and caches the system prompt.
 """
 import json
 
-from anthropic import Anthropic
+import sys as _sys, os as _os; _sys.path.insert(0, _os.path.expanduser("~/dev/claude-sub"))
+from claude_sub import Anthropic  # Claude subscription via claude -p, not the paid API (2026-12-01)
 
 import config
 
