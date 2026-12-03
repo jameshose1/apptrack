@@ -1,12 +1,14 @@
 """Read Gmail over IMAP with an app password.
 
 Filtering is pushed to Gmail server-side via the X-GM-RAW search extension so we
-only download recruiting mail, not the whole inbox. Yields message dicts:
+only download recruiting mail, not the whole inbox. Returns message dicts:
 {id, thread_id, sender, subject, snippet, body, received_at}. `id` is the stable
 Message-ID header so dedup survives across scans. Never marks mail as read.
 """
 import html as _html
+import imaplib
 import re
+import time
 from datetime import date, datetime, timedelta, timezone
 
 from imap_tools import MailBox
@@ -49,27 +51,62 @@ def _criteria(since: date) -> str:
     return f'X-GM-RAW "after:{after} {RECRUITING_TERMS}"'
 
 
-def fetch_since(since: date):
-    """Yield candidate recruiting messages received on/after `since`."""
-    with MailBox(config.IMAP_HOST).login(
+# Transient network failures worth one retry: Gmail dropping the socket
+# (IMAP4.abort), BrokenPipe/ConnectionReset/timeouts and SSL errors (all OSError).
+# Login failures (wrong app password) are imap_tools errors and are NOT retried.
+_NET_ERRORS = (imaplib.IMAP4.abort, OSError)
+RETRY_DELAY_S = 5
+
+
+def _to_dict(msg) -> dict:
+    body = msg.text or _html_to_text(msg.html)
+    received = msg.date.isoformat() if msg.date else datetime.now(timezone.utc).isoformat()
+    # Gmail's verdict on the From domain (DMARC/DKIM), used by trust.py
+    auth = " ; ".join(msg.headers.get("authentication-results", ()))
+    return {
+        "id": _msg_id(msg),
+        "auth": auth,
+        "thread_id": None,
+        "sender": msg.from_ or "",
+        "subject": msg.subject or "",
+        "snippet": (body or "")[:200],
+        "body": body or "",
+        "received_at": received,
+    }
+
+
+def _fetch_all(since: date) -> list[dict]:
+    mb = MailBox(config.IMAP_HOST).login(
         config.IMAP_USER, config.IMAP_APP_PASSWORD, initial_folder="INBOX"
-    ) as mb:
-        for msg in mb.fetch(_criteria(since), reverse=True, bulk=False,
-                            mark_seen=False):
-            body = msg.text or _html_to_text(msg.html)
-            received = msg.date.isoformat() if msg.date else datetime.now(timezone.utc).isoformat()
-            # Gmail's verdict on the From domain (DMARC/DKIM), used by trust.py
-            auth = " ; ".join(msg.headers.get("authentication-results", ()))
-            yield {
-                "id": _msg_id(msg),
-                "auth": auth,
-                "thread_id": None,
-                "sender": msg.from_ or "",
-                "subject": msg.subject or "",
-                "snippet": (body or "")[:200],
-                "body": body or "",
-                "received_at": received,
-            }
+    )
+    try:
+        return [_to_dict(m) for m in mb.fetch(_criteria(since), reverse=True,
+                                               bulk=False, mark_seen=False)]
+    finally:
+        # by now the mail is in memory (or we're already failing): a dead
+        # socket on LOGOUT must not crash the scan
+        try:
+            mb.logout()
+        except _NET_ERRORS:
+            pass
+
+
+def fetch_since(since: date, retries: int = 1) -> list[dict]:
+    """Return candidate recruiting messages received on/after `since`.
+
+    Downloads everything up front and closes the connection BEFORE the caller
+    classifies anything. Holding IMAP open across slow Claude calls let Gmail
+    drop the idle socket mid-scan (Broken pipe). Retries transient network
+    errors `retries` times."""
+    for attempt in range(retries + 1):
+        try:
+            return _fetch_all(since)
+        except _NET_ERRORS as e:
+            if attempt == retries:
+                raise
+            print(f"imap: {type(e).__name__}: {e}; retrying in {RETRY_DELAY_S}s",
+                  flush=True)
+            time.sleep(RETRY_DELAY_S)
 
 
 def since_from_epoch(epoch: str | None) -> date:
