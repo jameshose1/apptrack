@@ -85,6 +85,43 @@ only: the scanner, classification, and review queue work exactly the same, but
 nothing is written to Google and no OAuth setup is needed. Leave it unset (or
 `1`) for the full calendar integration.
 
+## Standalone assessment planner (`oa_planner/`)
+
+The OA scheduler's placement rules, pulled out into a package with no Gmail,
+Google Calendar, Tasks or apptrack config: you hand it deadlines, exams, a sleep
+window and class times as JSON, and it returns a day-by-day plan that respects
+sleep, keeps the run-up to each exam clear, caps study hours per day, and flags
+anything that can't fit instead of overbooking. It's the core of the hostable
+Starwish agent; the full spec is `starwish/planner_spec.md`.
+
+Python 3.11+, standard library only, no network. `plan(request) -> dict` is pure
+(the current time comes in as `now`), so the same input always gives the same plan.
+
+```bash
+# from the repo root
+python3 -m oa_planner --in oa_planner/samples/sample_request.json          # plan JSON to stdout
+python3 -m oa_planner --in oa_planner/samples/sample_request.json --text   # readable plan
+python3 -m oa_planner --in oa_planner/samples/sample_request.json --ics plan.ics
+cat my_request.json | python3 -m oa_planner                               # stdin works too
+python3 -m oa_planner run --in request.json --out out/   # plan.json, plan.txt, plan.ics
+
+python3 -m unittest discover -s oa_planner/tests -t .     # tests (golden = spec's worked example)
+```
+
+Exit code 2 means the request failed validation; the reasons go to stderr (and
+`out/errors.json` with `--out`). A Starwish job file shaped `{"params": {...}}`
+is unwrapped automatically, and a missing `now` is filled from the clock.
+
+From Python:
+
+```python
+from oa_planner import plan, to_text, to_ics
+p = plan(request_dict)
+```
+
+The live apptrack scheduler (`scanner/calendar_sync.py`) doesn't call this yet;
+moving it over is a separate change (see the TODO there and section 6 of the spec).
+
 ## Referrals
 
 Referrals convert far better than cold applications, so apptrack surfaces them:
