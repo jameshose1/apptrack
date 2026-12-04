@@ -296,6 +296,15 @@ def schedule_oa_block(cal, tasks_svc, conn, application_id: int, due_at: str,
                         notes, horizon, minutes, config.OA_BLOCK_COLOR_ID)
 
 
+# TODO(starwish-oa-planner): the placement rules below now also live, pure and
+# tested, in oa_planner/core.py (spec: starwish/planner_spec.md section 6). Not
+# switched over yet because it isn't a small, safe change: the core protects the
+# day BEFORE an exam and adds a daily cap (both change James's live schedule),
+# and keeping existing blocks needs a `locked_blocks` input the core doesn't have
+# yet. Plan: build the request here (OAs from SQLite, busy from one FreeBusy call
+# + _infer_sleep, exams from Tasks), call oa_planner.plan(), diff the result
+# against time_blocks, keep practice blocks/colours/"Set OA deadline" here, and
+# move `import prep` inside schedule_interview.
 def sync_oa_blocks(cal, tasks_svc, conn):
     """Serialize OA work blocks: schedule INCOMPLETE OAs one per day in due-date
     order starting tomorrow, each before its deadline. Completed/past OAs get no
