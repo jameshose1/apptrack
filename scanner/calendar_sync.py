@@ -318,7 +318,6 @@ def sync_oa_blocks(cal, tasks_svc, conn):
 
     now = datetime.now(TZ)
     today = now.date()
-    tomorrow = today + timedelta(days=1)
     cal_ids = gc.list_calendar_ids(cal)
 
     def _day(iso):
