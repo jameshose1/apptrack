@@ -4,8 +4,6 @@ Returns a structured verdict: kind, company, role, confidence, plus an optional
 deadline if the email carries an OA/interview due date. Uses a forced tool call
 so the output is always valid JSON, and caches the system prompt.
 """
-import json
-
 import sys as _sys, os as _os; _sys.path.insert(0, _os.path.expanduser("~/dev/claude-sub"))
 from claude_sub import Anthropic  # Claude subscription via claude -p, not the paid API (2026-12-01)
 
