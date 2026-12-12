@@ -1,0 +1,19 @@
+{
+  "timezone": "America/New_York",
+  "now": "2026-12-07T12:00:00-05:00",
+  "sleep": { "bedtime": "00:00", "wake": "08:00" },
+  "max_study_hours_per_day": 4,
+  "classes": [
+    { "label": "CMSC351", "days": ["Mon", "Wed"], "start": "10:00", "end": "11:15" },
+    { "label": "CMSC330", "days": ["Tue", "Thu"], "start": "13:00", "end": "14:15" }
+  ],
+  "exams": [
+    { "id": "e1", "course": "CMSC351", "title": "CMSC351 Final", "start": "2026-12-09T16:00", "minutes": 120 }
+  ],
+  "assessments": [
+    { "id": "a1", "title": "Jane Street OA", "type": "oa", "deadline": "2026-12-08T17:00", "estimated_hours": 2 },
+    { "id": "a2", "title": "Ramp OA", "type": "oa", "deadline": "2026-12-08T23:59", "estimated_hours": 1.5 },
+    { "id": "a3", "title": "CMSC351 final prep", "type": "exam", "course": "CMSC351", "deadline": "2026-12-09T16:00", "estimated_hours": 5 },
+    { "id": "a4", "title": "CMSC330 Project 6", "type": "project", "deadline": "2026-12-10T23:59", "estimated_hours": 5 }
+  ]
+}
